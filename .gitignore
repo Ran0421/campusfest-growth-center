@@ -1,0 +1,4 @@
+data/growth.db
+data/active_dataset.xlsx
+.streamlit/secrets.toml
+__pycache__/

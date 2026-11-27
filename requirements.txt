@@ -1,0 +1,7 @@
+streamlit>=1.36
+pandas>=2.1
+numpy
+openpyxl
+altair>=5
+groq>=0.9
+supabase>=2.5   # optional: only used when SUPABASE_URL / SUPABASE_KEY are set
