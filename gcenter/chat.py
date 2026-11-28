@@ -25,6 +25,20 @@ Rules:
 Keep answers concise: a direct answer first, then 2-5 supporting bullets, then (if useful) a proposed action."""
 
 
+LEAK_MARKERS = ("<|channel|>", "<|call|>", "<|start|>", "<|message|>", "<|end|>", "【assistant", "commentary to=functions")
+
+
+def _leaked(text: str) -> bool:
+    return any(m in (text or "") for m in LEAK_MARKERS)
+
+
+def _clean_answer(text: str) -> str:
+    """gpt-oss sometimes prints its internal tool-call markup as text; cut everything from the first marker."""
+    text = text or ""
+    cut = min([text.find(m) for m in LEAK_MARKERS if m in text] or [len(text)])
+    return text[:cut].rstrip(" 【[\n")
+
+
 def _parse_args(raw):
     try:
         return json.loads(raw) if raw else {}
@@ -50,7 +64,7 @@ def ask(api_key: str, history: list[dict], toolbox, context: str, model: str = P
     trace, proposals, errors = [], [], []
     candidates = [model] + [m for m in MODEL_PREFERENCE if m != model]
     used, discovered = candidates.pop(0), False
-    steps = 0
+    steps, retries = 0, 0
     while steps < max_steps:
         try:
             resp = client.chat.completions.create(model=used, messages=msgs, tools=TOOL_SPECS, tool_choice="auto",
@@ -68,7 +82,13 @@ def ask(api_key: str, history: list[dict], toolbox, context: str, model: str = P
         steps += 1
         msg = resp.choices[0].message
         if not msg.tool_calls:
-            return {"answer": msg.content or "", "trace": trace, "proposals": proposals, "model": used}
+            if _leaked(msg.content) and retries < 2:
+                # model emitted a tool call as plain text: discard it and ask again with a clear instruction
+                retries += 1
+                msgs.append({"role": "user", "content": "Your last reply contained raw tool markup. Use the tool-calling API for any tool, "
+                                                         "then write the final answer in plain text only."})
+                continue
+            return {"answer": _clean_answer(msg.content), "trace": trace, "proposals": proposals, "model": used}
         msgs.append({"role": "assistant", "content": msg.content or "",
                      "tool_calls": [{"id": c.id, "type": "function",
                                      "function": {"name": c.function.name, "arguments": c.function.arguments}}
