@@ -68,6 +68,11 @@ with st.sidebar:
     key = secret("GROQ_API_KEY") or st.text_input("Groq API key (for AI Analyst)", type="password")
     model = st.selectbox("LLM", [chat.PRIMARY_MODEL, chat.FALLBACK_MODEL], index=0)
     st.divider()
+    st.markdown("**Storage**")
+    st.caption(("✅ " if S.b.kind.startswith("Supabase") else "⚠️ ") + S.b.kind)
+    if S.b.error:
+        st.error(S.b.error)
+    st.divider()
     st.markdown("**Dataset**")
     st.caption("Active: " + ("uploaded dataset" if path == ACTIVE else "original Attendee_Dataset.xlsx"))
     up = st.file_uploader("Load a changed dataset (same sheet format)", type=["xlsx"])
