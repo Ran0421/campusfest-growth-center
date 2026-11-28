@@ -1,5 +1,9 @@
 # CampusFest Growth Center - Challenge A (Attendee Growth)
 
+**Live demo:** https://campusfest-growth-center-3ho4c7bwosswbk4fjhtbja.streamlit.app  
+**Slides:** CampusFest_Growth_Strategy_Ranjeeta_Mashal.pdf (submitted separately)  
+**Author:** Ranjeeta Mashal
+
 **City:** Bengaluru · **Edition planned:** next CampusFest (default date 10 Apr 2027, editable) · **Baseline:** CampusFest 2025 dataset (synthetic)
 
 A working command center: analytics dashboard + campaign/task manager + embedded AI analyst (Groq) that reads the live data, saved plan and saved tasks.
@@ -23,11 +27,11 @@ A working command center: analytics dashboard + campaign/task manager + embedded
 |---|---|---|
 | Identified people | 3,625 (3,500 via campaigns + 125 walk-ins) | 3,600 |
 | Registered | 2,800 | 3,200 |
-| Confirmed (latest status) | 2,500 | - |
+| Confirmed (latest status) | 2,500 | – |
 | Verified attendees | 2,050 (1,925 campaign-attributed + 125 unattributed walk-ins) | 2,200 |
 | Spend | ₹2,74,000 | ₹3,00,000 cap |
 
-2025 opt-out rate among identified people: Paid Social 12.2%, Creators 8.8%, all others 3.0-4.0% (Community 4.0%).
+2025 opt-out rate among identified people: Paid Social 12.2%, Creators 8.8%, all others 3.0–4.0% (Community 4.0%).
 
 Leak: of 2,800 registered, 875 did not attend; of 2,500 confirmed, **575 did not attend (77% show-up)**.
 
@@ -48,7 +52,7 @@ attendees_c = identified_2025_c × (budget_c / spend_2025_c)^elasticity_c × reg
 total       = Σ attendees_c + walk-ins + stretch add-ons          (check against venue capacity)
 ```
 * **Measured from data:** `identified_2025_c`, `spend_2025_c`, `reg_rate_c` (registered/identified), `show_up_c` (attended/registered).
-* **Assumptions (not in data - all editable in the Planner tab):**
+* **Assumptions (not in data — all editable in the Planner tab):**
   * Elasticity (diminishing returns): C01 .80, C02 .60, C03 .50, C04 .85, C05 .70, C06 .50, C07 .60. Higher for channels limited by effort/supply that still have headroom (partnerships), lower for saturating paid channels. These are judgement, not estimates from data (the dataset has no budget-variation experiment); the in-season tests in Slide 3 exist to replace them with measured values.
   * Show-up boost from the reminder program: base +6 pts (+10 for Paid/Creators, which start at 50%); stretch +10 pts (+18 for Paid/Creators). Capped at 90%.
   * Walk-ins 150 base / 250 stretch (2025: 125). Stretch add-ons +170 (club squads, on-ground funnel). Capacity 5,000 unique visitors (no capacity data supplied).
@@ -97,18 +101,23 @@ Groq `openai/gpt-oss-120b` (fallback `openai/gpt-oss-20b`, then any other availa
 * **Evidence:** every answer has an expandable list of the tool calls and raw results.
 
 ## 7. Setup
+**Live demo:** https://campusfest-growth-center-3ho4c7bwosswbk4fjhtbja.streamlit.app (Streamlit Community Cloud + Supabase + Groq). A free app may show a "wake up" button if it has been idle.
+
+Run locally:
 ```bash
 pip install -r requirements.txt
 cp .streamlit/secrets.toml.example .streamlit/secrets.toml   # add GROQ_API_KEY (free at console.groq.com)
 streamlit run app.py
 ```
-* Default persistence: SQLite file `data/growth.db` (plan, settings, tasks, audit log). **On Streamlit Community Cloud the filesystem resets on redeploy** — for durable persistence set `SUPABASE_URL` + `SUPABASE_KEY` and run `supabase_schema.sql` once.
-* Deploy: push to GitHub → Streamlit Community Cloud → add the secrets in app settings.
+* **Storage:** by default a local SQLite file (`data/growth.db`) holds the editable state (plan, settings, tasks, audit log). The deployed demo uses **Supabase Postgres**: create a project, run `supabase_schema.sql` once in the SQL editor, run the grants (`grant all on all tables in schema public to anon, authenticated, service_role;` plus `usage` on the schema), then set `SUPABASE_URL` and `SUPABASE_KEY` (the project's secret key) as Streamlit secrets. The sidebar shows which storage is active and any connection error; if Supabase is unreachable the app falls back to SQLite.
+* **Deploy:** push to GitHub → Streamlit Community Cloud (main file `app.py`) → add `GROQ_API_KEY`, `SUPABASE_URL`, `SUPABASE_KEY` in app Secrets.
+* **Demo flow:** Command Center (set the as-of date) → Campaigns (SCALE/FIX/CUT, create a task) → Planner (edit budgets, Save) → Execution (edit tasks) → AI Analyst (ask, Confirm a proposed task).
 
 ## 8. Tools used
-Python, pandas, openpyxl, Streamlit + Altair, SQLite / Supabase (optional), Groq API (GPT-OSS 120B). Code written with Claude (Claude Code); reviewed and tested as described below. Nothing reused from templates.
+Python, pandas, openpyxl, Streamlit + Altair, Supabase Postgres (persistence; SQLite fallback), Groq API (`openai/gpt-oss-120b`), Streamlit Community Cloud (hosting), GitHub. Code was written with Claude (Claude Code); I reviewed it and tested it as described below. All free tiers; no paid tools. Nothing reused from templates.
 
 ## 9. Verification done & known limitations (honest list)
-**Verified:** (a) funnel, per-campaign and target numbers reproduce the figures in §1 from the raw workbook; (b) 2025 forecast sanity check; (c) all tools tested incl. bad SQL, write attempts, out-of-range dates, unknown campaign IDs, confirmed proposals persisting and changing the projection; (d) the Streamlit script executes end-to-end against a stub Streamlit; (e) the Groq tool-calling loop against a mocked client.
-**Not yet verified:** the app has not been opened in a real browser (layout/styling untested); no live Groq call has been made, so real-model behaviour (tool choice, refusals on unanswerable questions) needs a test pass with your key; Supabase mode is untested.
-**Limitations:** elasticities, boosts, walk-ins, capacity are assumptions · city choice (Bengaluru) is a qualitative judgement, **not** sourced from external research · 2025 data is synthetic; no college/city/demographic/revenue fields · attribution is first-touch only · projection is a simple run-rate · dates in the plan (April 2027) are placeholders · single-user app, no authentication.
+**Verified by testing before deployment:** (a) funnel, per-campaign and target numbers reproduce the figures in §1 from the raw workbook; (b) 2025 forecast sanity check (2,050); (c) all chatbot tools, including bad SQL, write attempts, out-of-range dates, unknown campaign IDs, and confirmed proposals changing the saved plan and projection; (d) the Streamlit script runs end-to-end against a stub Streamlit; (e) the model-fallback and leaked-markup handling against a mocked Groq client.
+**Verified manually on the live deployment (author):** all five tabs load with the expected numbers; the Planner recalculates and saves; tasks can be added and edited; the AI Analyst (i) answers the scale/fix/cut question from the scorecard with evidence, (ii) answers a what-if budget move from the planner tool, (iii) says the data cannot answer a ticket-price question, (iv) proposes a task that is only saved after clicking Confirm; and Supabase is connected as the storage backend (sidebar shows it).
+**Issues found and fixed during testing:** Groq retired the Llama models the chatbot first used (switched to GPT-OSS with automatic fallback); the new model sometimes printed raw tool markup (now filtered, with a retry); an earlier draft quoted wrong no-show and sensitivity numbers (corrected after recomputing).
+**Limitations:** elasticities, show-up boosts, walk-ins, ₹15k tooling cost and capacity are assumptions, not measured · city choice (Bengaluru) is a qualitative judgement, **not** sourced from external research · 2025 data is synthetic with no college/city/demographic/revenue fields · attribution is first-touch only · projection is a simple run-rate · the plan dates (April 2027) are placeholders · AI answers depend on a third-party model and can still occasionally phrase things imperfectly (the numbers come from tools, but wording is the model's) · no authentication and a single shared workspace · Supabase is accessed with a server-side secret key kept in Streamlit secrets, with row-level security off, which is acceptable for a demo but not for production · responsive/mobile layout was not tested.
