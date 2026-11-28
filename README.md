@@ -1,4 +1,4 @@
-# CampusFest Growth Center- Challenge A (Attendee Growth)
+# CampusFest Growth Center - Challenge A (Attendee Growth)
 
 **City:** Bengaluru · **Edition planned:** next CampusFest (default date 10 Apr 2027, editable) · **Baseline:** CampusFest 2025 dataset (synthetic)
 
@@ -48,14 +48,14 @@ attendees_c = identified_2025_c × (budget_c / spend_2025_c)^elasticity_c × reg
 total       = Σ attendees_c + walk-ins + stretch add-ons          (check against venue capacity)
 ```
 * **Measured from data:** `identified_2025_c`, `spend_2025_c`, `reg_rate_c` (registered/identified), `show_up_c` (attended/registered).
-* **Assumptions (not in data — all editable in the Planner tab):**
+* **Assumptions (not in data - all editable in the Planner tab):**
   * Elasticity (diminishing returns): C01 .80, C02 .60, C03 .50, C04 .85, C05 .70, C06 .50, C07 .60. Higher for channels limited by effort/supply that still have headroom (partnerships), lower for saturating paid channels. These are judgement, not estimates from data (the dataset has no budget-variation experiment); the in-season tests in Slide 3 exist to replace them with measured values.
   * Show-up boost from the reminder program: base +6 pts (+10 for Paid/Creators, which start at 50%); stretch +10 pts (+18 for Paid/Creators). Capped at 90%.
   * Walk-ins 150 base / 250 stretch (2025: 125). Stretch add-ons +170 (club squads, on-ground funnel). Capacity 5,000 unique visitors (no capacity data supplied).
 * Tooling cost ₹15k is an assumption (typical WhatsApp Business/SMS per-message pricing × ~3 reminders × ~3,500 registrants + QR pass tooling); not sourced from a quote.
 * Base budgets: C01 62k, C02 70k, C03 35k, C04 65k, C05 40k, C06 28k, C07 40k = ₹3.40L. Stretch: 75k, 65k, 30k, 85k, 55k, 40k, 50k = ₹4.00L.
 * **Sanity check:** feeding 2025 spend, zero boost and 125 walk-ins reproduces 2,050 exactly.
-* **Why believe it:** the base case needs no channel to beat its own 2025 funnel rates except show-up; it mostly re-points money to the channels that already show-up at 79-86%. The biggest single risk is that show-up boosts don't materialise - sensitivity (computed): with *zero* show-up boost the base case is ≈ 2,851 (+39%) and stretch ≈ 3,582 (+75%), so most of the base-case lift comes from budget re-pointing, and about 240 (base) / 420 (stretch) attendees depend on the reminder program working.
+* **Why believe it:** the base case needs no channel to beat its own 2025 funnel rates except show-up; it mostly re-points money to the channels that already show-up at 79–86%. The biggest single risk is that show-up boosts don't materialise — sensitivity (computed): with *zero* show-up boost the base case is ≈ 2,851 (+39%) and stretch ≈ 3,582 (+75%), so most of the base-case lift comes from budget re-pointing, and about 240 (base) / 420 (stretch) attendees depend on the reminder program working.
 
 ## 3. Five bets and prioritisation framework (Slide 2)
 
@@ -90,7 +90,7 @@ Thresholds are *relative to the portfolio* so they adapt when data changes. Befo
 On 2025 final data: SCALE = Partnerships, Referrals, Organic; HOLD = Ambassadors, Community; CUT = Paid Social, Creators.
 
 ## 6. AI analyst design
-Groq `llama-3.3-70b-versatile` (fallback `llama-3.1-8b-instant`) with function calling. The model never sees raw tables; it calls tools in `gcenter/tools.py`: `dataset_overview` (incl. what the data *cannot* answer), `get_funnel`, `get_campaign_scorecard`, `run_sql` (single read-only SELECT over de-duplicated tables + `person_stage`), `calculate` (exact arithmetic), `get_plan`, `what_if_plan`, `list_tasks`, `propose_task`, `propose_budget_change`.
+Groq `openai/gpt-oss-120b` (fallback `openai/gpt-oss-20b`, then any other available chat model discovered via the Groq models API) with function calling. (Groq retired the Llama 3.3 70B / 3.1 8B models on 2026-08-16.) The model never sees raw tables; it calls tools in `gcenter/tools.py`: `dataset_overview` (incl. what the data *cannot* answer), `get_funnel`, `get_campaign_scorecard`, `run_sql` (single read-only SELECT over de-duplicated tables + `person_stage`), `calculate` (exact arithmetic), `get_plan`, `what_if_plan`, `list_tasks`, `propose_task`, `propose_budget_change`.
 * **Grounding:** system prompt forbids numbers without a tool call and requires the as-of date, evidence vs assumption labels, and an explicit "data cannot answer this" for colleges, demographics, revenue, capacity, unique reach, causality.
 * **Execution link:** `propose_*` tools only return a pending proposal; the UI shows **Confirm / Dismiss**; only Confirm writes to the store (logged as `ai-confirmed`).
 * **Changed data:** uploading a new workbook in the same format re-computes everything; the original stays at `data/Attendee_Dataset.xlsx`.
@@ -106,7 +106,7 @@ streamlit run app.py
 * Deploy: push to GitHub → Streamlit Community Cloud → add the secrets in app settings.
 
 ## 8. Tools used
-Python, pandas, openpyxl, Streamlit + Altair, SQLite / Supabase (optional), Groq API (Llama 3.3 70B). Code written with Claude (Claude Code); reviewed and tested as described below. Nothing reused from templates.
+Python, pandas, openpyxl, Streamlit + Altair, SQLite / Supabase (optional), Groq API (GPT-OSS 120B). Code written with Claude (Claude Code); reviewed and tested as described below. Nothing reused from templates.
 
 ## 9. Verification done & known limitations (honest list)
 **Verified:** (a) funnel, per-campaign and target numbers reproduce the figures in §1 from the raw workbook; (b) 2025 forecast sanity check; (c) all tools tested incl. bad SQL, write attempts, out-of-range dates, unknown campaign IDs, confirmed proposals persisting and changing the projection; (d) the Streamlit script executes end-to-end against a stub Streamlit; (e) the Groq tool-calling loop against a mocked client.
