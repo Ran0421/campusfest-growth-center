@@ -69,9 +69,8 @@ with st.sidebar:
     model = st.selectbox("LLM", [chat.PRIMARY_MODEL, chat.FALLBACK_MODEL], index=0)
     st.divider()
     st.markdown("**Storage**")
-    st.caption(("✅ " if S.b.kind.startswith("Supabase") else "⚠️ ") + S.b.kind)
-    if S.b.error:
-        st.error(S.b.error)
+    st.caption(("✅ " if getattr(S.b, "kind", "").startswith("Supabase") else "⚠️ ") + getattr(S.b, "kind", "SQLite"))
+    
     st.divider()
     st.markdown("**Dataset**")
     st.caption("Active: " + ("uploaded dataset" if path == ACTIVE else "original Attendee_Dataset.xlsx"))
