@@ -25,6 +25,9 @@ def now() -> str:
 
 
 class SQLiteBackend:
+    kind = "SQLite (local file: resets when the cloud app restarts)"
+    error = ""
+
     def __init__(self, path: str):
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         self.conn = sqlite3.connect(path, check_same_thread=False)
@@ -67,9 +70,14 @@ class SQLiteBackend:
 
 
 class SupabaseBackend:
+    kind = "Supabase (persistent)"
+    error = ""
+
     def __init__(self, url: str, key: str):
         from supabase import create_client  # imported lazily so SQLite mode needs no extra package
         self.c = create_client(url, key)
+        for t in TABLES:  # fail early (and visibly) if keys are wrong or the schema was not created
+            self.c.table(t).select("*").limit(1).execute()
 
     def select(self, table):
         return self.c.table(table).select("*").execute().data
@@ -93,8 +101,10 @@ def make_backend(url: str | None = None, key: str | None = None, path: str | Non
     if url and key:
         try:
             return SupabaseBackend(url, key)
-        except Exception:  # noqa: BLE001  fall back so the app still runs
-            pass
+        except Exception as e:  # noqa: BLE001  fall back so the app still runs, but remember why
+            fb = SQLiteBackend(path or os.getenv("GC_DB", "data/growth.db"))
+            fb.error = f"Supabase connection failed, using local SQLite: {str(e)[:200]}"
+            return fb
     return SQLiteBackend(path or os.getenv("GC_DB", "data/growth.db"))
 
 
