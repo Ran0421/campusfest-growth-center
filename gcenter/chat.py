@@ -5,8 +5,10 @@ import json
 
 from .tools import TOOL_SPECS
 
-PRIMARY_MODEL = "llama-3.3-70b-versatile"
-FALLBACK_MODEL = "llama-3.1-8b-instant"
+# Groq retired llama-3.3-70b-versatile and llama-3.1-8b-instant on 2026-08-16 (console.groq.com/docs/deprecations).
+PRIMARY_MODEL = "openai/gpt-oss-120b"
+FALLBACK_MODEL = "openai/gpt-oss-20b"
+MODEL_PREFERENCE = [PRIMARY_MODEL, FALLBACK_MODEL, "qwen/qwen3.8-27b", "llama-3.3-70b-versatile"]
 
 SYSTEM = """You are the Growth Analyst embedded in the CampusFest Growth Center (Challenge A: attendee growth).
 You answer ONLY from tool results about the live dataset, saved plan and saved tasks. You have no other knowledge of this event.
@@ -30,21 +32,40 @@ def _parse_args(raw):
         return {}
 
 
+def _discover(client) -> list[str]:
+    """Ask Groq which chat models exist right now (so a retirement does not break the app)."""
+    try:
+        ids = [m.id for m in client.models.list().data]
+    except Exception:  # noqa: BLE001
+        return []
+    skip = ("whisper", "orpheus", "guard", "safeguard", "compound", "tts", "embed")
+    return [i for i in ids if not any(k in i.lower() for k in skip)]
+
+
 def ask(api_key: str, history: list[dict], toolbox, context: str, model: str = PRIMARY_MODEL, max_steps: int = 7):
     """history = [{'role','content'}...] (user/assistant text only). Returns dict(answer, trace, proposals, model)."""
     from groq import Groq  # imported lazily
     client = Groq(api_key=api_key)
     msgs = [{"role": "system", "content": SYSTEM + "\n\nCONTEXT: " + context}] + list(history)
-    trace, proposals, used = [], [], model
-    for _ in range(max_steps):
+    trace, proposals, errors = [], [], []
+    candidates = [model] + [m for m in MODEL_PREFERENCE if m != model]
+    used, discovered = candidates.pop(0), False
+    steps = 0
+    while steps < max_steps:
         try:
             resp = client.chat.completions.create(model=used, messages=msgs, tools=TOOL_SPECS, tool_choice="auto",
-                                                  temperature=0.1, max_tokens=1500)
-        except Exception as e:  # noqa: BLE001 - malformed tool call / rate limit: retry once on fallback model
-            if used != FALLBACK_MODEL:
-                used = FALLBACK_MODEL
+                                                  temperature=0.1, max_tokens=3000)
+        except Exception as e:  # noqa: BLE001 - retired model / rate limit / malformed tool call: try the next model
+            errors.append(f"{used}: {str(e)[:200]}")
+            if not candidates and not discovered:
+                discovered = True
+                candidates = [m for m in _discover(client) if m not in [x.split(":")[0] for x in errors]]
+            if candidates:
+                used = candidates.pop(0)
                 continue
-            return {"answer": f"The AI service failed: {e}", "trace": trace, "proposals": proposals, "model": used}
+            return {"answer": "The AI service failed on every available model:\n- " + "\n- ".join(errors),
+                    "trace": trace, "proposals": proposals, "model": used}
+        steps += 1
         msg = resp.choices[0].message
         if not msg.tool_calls:
             return {"answer": msg.content or "", "trace": trace, "proposals": proposals, "model": used}
