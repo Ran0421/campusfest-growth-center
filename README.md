@@ -1,7 +1,7 @@
 # CampusFest Growth Center - Challenge A (Attendee Growth)
 
 **Live demo:** https://campusfest-growth-center-3ho4c7bwosswbk4fjhtbja.streamlit.app  
-**Slides:** CampusFest_Growth_Strategy_Ranjeeta_Mashal.pdf (submitted separately)  
+**Slides:** Ranjeeta_Mashal_22MT30026_CampusFest_Growth_Strategy_Ranjeeta_Mashal.pdf (submitted separately)  
 **Author:** Ranjeeta Mashal
 
 **City:** Bengaluru · **Edition planned:** next CampusFest (default date 10 Apr 2027, editable) · **Baseline:** CampusFest 2025 dataset (synthetic)
